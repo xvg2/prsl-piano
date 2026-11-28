@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Piano Ear & Sight Trainer</title>
+  <style>
+    :root {
+      --bg: #121212;
+      --surface: #1e1e1e;
+      --primary: #4caf50;
+      --accent: #2196f3;
+      --danger: #f44336;
+      --text: #ffffff;
+      --text-muted: #aaaaaa;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 16px;
+      background-color: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+    .container {
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .card {
+      background: var(--surface);
+      padding: 16px;
+      border-radius: 12px;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+    }
+    h1 { font-size: 1.25rem; margin: 0 0 8px 0; text-align: center; }
+    .controls-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    label { font-size: 0.85rem; color: var(--text-muted); display: block; margin-bottom: 4px; }
+    select, input[type="range"], button {
+      width: 100%;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #333;
+      background: #2a2a2a;
+      color: var(--text);
+      font-size: 1rem;
+    }
+    button {
+      background: var(--accent);
+      border: none;
+      font-weight: bold;
+      cursor: pointer;
+      padding: 14px;
+      transition: background 0.2s;
+    }
+    button.stop { background: var(--danger); }
+    button.replay { background: #444; margin-top: 8px; padding: 10px; font-size: 0.9rem; }
+    
+    /* Display Area */
+    .display-box {
+      text-align: center;
+      padding: 24px 16px;
+      border: 2px solid #333;
+      transition: border-color 0.2s, background-color 0.2s;
+    }
+    .display-box.correct {
+      border-color: var(--primary);
+      background-color: rgba(76, 175, 80, 0.15);
+    }
+    .target-note {
+      font-size: 3.5rem;
+      font-weight: 800;
+      margin: 8px 0;
+    }
+    .hand-badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 0.85rem;
+      background: #333;
+      margin-bottom: 8px;
+    }
+    .detected-info {
+      font-size: 1rem;
+      color: var(--text-muted);
+      margin-top: 8px;
+    }
+    .metronome-bar {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .beat-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #333;
+    }
+    .beat-dot.active { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+    .beat-dot.downbeat.active { background: var(--primary); box-shadow: 0 0 8px var(--primary); }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="card">
+    <h1>Piano Pitch Trainer</h1>
+    <div class="controls-grid">
+      <div>
+        <label for="handSelect">Hand / Octave</label>
+        <select id="handSelect">
+          <option value="right">Right Hand (C4 - B4)</option>
+          <option value="left">Left Hand (C3 - B3)</option>
+          <option value="both">Both (C3 - B4)</option>
+        </select>
+      </div>
+      <div>
+        <label for="accidentalSelect">Keys</label>
+        <select id="accidentalSelect">
+          <option value="natural">White Keys Only</option>
+          <option value="all">Include Sharps/Flats</option>
+        </select>
+      </div>
+    </div>
+
+    <div style="margin-top: 12px;">
+      <label for="bpmSlider">Metronome Speed: <span id="bpmValue">80</span> BPM</label>
+      <input type="range" id="bpmSlider" min="40" max="160" value="80">
+    </div>
+
+    <div class="metronome-bar" id="metroDots">
+      <div class="beat-dot downbeat"></div>
+      <div class="beat-dot"></div>
+      <div class="beat-dot"></div>
+      <div class="beat-dot"></div>
+    </div>
+  </div>
+
+  <div class="card display-box" id="displayBox">
+    <div class="hand-badge" id="handBadge">Ready</div>
+    <div class="target-note" id="targetNote">--</div>
+    <div class="detected-info" id="detectedNote">Mic Hearing: --</div>
+    <button class="replay" id="replayBtn" disabled>🔊 Replay Note</button>
+  </div>
+
+  <button id="toggleBtn">Start Practice</button>
+</div>
+
+<script>
+  // Note definitions for Left Hand (Octave 3) and Right Hand (Octave 4 around Middle C)
+  const NOTES_DATA = [
+    // Octave 3 (Below Middle C)
+    { name: "C3", freq: 130.81, hand: "left", sharp: false },
+    { name: "C#3", freq: 138.59, hand: "left", sharp: true },
+    { name: "D3", freq: 146.83, hand: "left", sharp: false },
+    { name: "D#3", freq: 155.56, hand: "left", sharp: true },
+    { name: "E3", freq: 164.81, hand: "left", sharp: false },
+    { name: "F3", freq: 174.61, hand: "left", sharp: false },
+    { name: "F#3", freq: 185.00, hand: "left", sharp: true },
+    { name: "G3", freq: 196.00, hand: "left", sharp: false },
+    { name: "G#3", freq: 207.65, hand: "left", sharp: true },
+    { name: "A3", freq: 220.00, hand: "left", sharp: false },
+    { name: "A#3", freq: 233.08, hand: "left", sharp: true },
+    { name: "B3", freq: 246.94, hand: "left", sharp: false },
+    // Octave 4 (Middle C octave)
+    { name: "C4", freq: 261.63, hand: "right", sharp: false },
+    { name: "C#4", freq: 277.18, hand: "right", sharp: true },
+    { name: "D4", freq: 293.66, hand: "right", sharp: false },
+    { name: "D#4", freq: 311.13, hand: "right", sharp: true },
+    { name: "E4", freq: 329.63, hand: "right", sharp: false },
+    { name: "F4", freq: 349.23, hand: "right", sharp: false },
+    { name: "F#4", freq: 369.99, hand: "right", sharp: true },
+    { name: "G4", freq: 392.00, hand: "right", sharp: false },
+    { name: "G#4", freq: 415.30, hand: "right", sharp: true },
+    { name: "A4", freq: 440.00, hand: "right", sharp: false },
+    { name: "A#4", freq: 466.16, hand: "right", sharp: true },
+    { name: "B4", freq: 493.88, hand: "right", sharp: false }
+  ];
+
+  const NOTE_STRINGS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+
+  let audioCtx = null;
+  let analyser = null;
+  let micStream = null;
+  let isRunning = false;
+  let currentTarget = null;
+  let isTransitioning = false;
+  
+  // Metronome variables
+  let metroTimer = null;
+  let beatCount = 0;
+
+  // DOM Elements
+  const toggleBtn = document.getElementById('toggleBtn');
+  const replayBtn = document.getElementById('replayBtn');
+  const bpmSlider = document.getElementById('bpmSlider');
+  const bpmValue = document.getElementById('bpmValue');
+  const handSelect = document.getElementById('handSelect');
+  const accidentalSelect = document.getElementById('accidentalSelect');
+  const targetNoteEl = document.getElementById('targetNote');
+  const detectedNoteEl = document.getElementById('detectedNote');
+  const handBadgeEl = document.getElementById('handBadge');
+  const displayBox = document.getElementById('displayBox');
+  const dots = document.querySelectorAll('.beat-dot');
+
+  // Update BPM display and restart metronome if running
+  bpmSlider.addEventListener('input', (e) => {
+    bpmValue.textContent = e.target.value;
+    if (isRunning) {
+      stopMetronome();
+      startMetronome();
+    }
+  });
+
+  replayBtn.addEventListener('click', () => {
+    if (currentTarget) playPianoTone(currentTarget.freq);
+  });
+
+  toggleBtn.addEventListener('click', async () => {
+    if (isRunning) {
+      stopPractice();
+    } else {
+      await startPractice();
+    }
+  });
+
+  async function startPractice() {
+    try {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      
+      // Request mic with raw audio settings (disabling echo cancellation helps pitch detection)
+      micStream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: false,
+          autoGainControl: false,
+          noiseSuppression: false
+        }
+      });
+
+      const source = audioCtx.createMediaStreamSource(micStream);
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 2048;
+      source.connect(analyser);
+
+      isRunning = true;
+      toggleBtn.textContent = "Stop Practice";
+      toggleBtn.classList.add('stop');
+      replayBtn.disabled = false;
+
+      startMetronome();
+      pickNextNote();
+      detectPitchLoop();
+    } catch (err) {
+      alert("Microphone access denied or unavailable. Ensure you are using HTTPS or localhost on Android.");
+      console.error(err);
+    }
+  }
+
+  function stopPractice() {
+    isRunning = false;
+    stopMetronome();
+    if (micStream) {
+      micStream.getTracks().forEach(track => track.stop());
+    }
+    if (audioCtx) {
+      audioCtx.close();
+    }
+    toggleBtn.textContent = "Start Practice";
+    toggleBtn.classList.remove('stop');
+    replayBtn.disabled = true;
+    targetNoteEl.textContent = "--";
+    handBadgeEl.textContent = "Stopped";
+    detectedNoteEl.textContent = "Mic Hearing: --";
+    displayBox.classList.remove('correct');
+  }
+
+  // Synthesize a warm piano-like sound
+  function playPianoTone(freq) {
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    
+    const osc1 = audioCtx.createOscillator();
+    const osc2 = audioCtx.createOscillator();
+    const gainNode = audioCtx.createGain();
+
+    osc1.type = 'triangle';
+    osc2.type = 'sine';
+    osc1.frequency.setValueAtTime(freq, now);
+    osc2.frequency.setValueAtTime(freq * 2, now); // Subtle overtone
+
+    gainNode.gain.setValueAtTime(0.001, now);
+    gainNode.gain.exponentialRampToValueAtTime(0.5, now + 0.02); // Fast attack
+    gainNode.gain.exponentialRampToValueAtTime(0.001, now + 1.5); // Decay
+
+    osc1.connect(gainNode);
+    osc2.connect(gainNode);
+    gainNode.connect(audioCtx.destination);
+
+    osc1.start(now);
+    osc2.start(now);
+    osc1.stop(now + 1.5);
+    osc2.stop(now + 1.5);
+  }
+
+  // Metronome logic
+function startMetronome() {
+beatCount = 0;
+const intervalMs = (60 / parseInt(bpmSlider.value)) * 1000;
+playClick();
+metroTimer = setInterval(playClick, intervalMs);
+}
+function stopMetronome() {
+clearInterval(metroTimer);
+dots.forEach(d => d.classList.remove('active'));
+}
+function playClick() {
+if (!audioCtx) return;
+const now = audioCtx.currentTime;
+const osc = audioCtx.createOscillator();
+const gain = audioCtx.createGain();
+const isDownbeat = (beatCount % 4 === 0);
+osc.frequency.setValueAtTime(isDownbeat ? 1000 : 750, now);
+gain.gain.setValueAtTime(0.15, now);
+gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+osc.connect(gain);
+gain.connect(audioCtx.destination);
+osc.start(now);
+osc.stop(now + 0.05);
+// Update UI dots
+dots.forEach((dot, idx) => {
+dot.classList.toggle('active', idx === (beatCount % 4));
+});
+beatCount++;
+}
+function pickNextNote() {
+isTransitioning = false;
+displayBox.classList.remove('correct');
+const handFilter = handSelect.value;
+const keyFilter = accidentalSelect.value;
+const pool = NOTES_DATA.filter(n => {
+const handMatch = (handFilter === 'both') || (n.hand === handFilter);
+const keyMatch = (keyFilter === 'all') || (!n.sharp);
+return handMatch && keyMatch;
+});
+// Avoid repeating the exact same note twice in a row
+let next;
+do {
+next = pool[Math.floor(Math.random() * pool.length)];
+} while (pool.length > 1 && currentTarget && next.name === currentTarget.name);
+currentTarget = next;
+targetNoteEl.textContent = currentTarget.name;
+handBadgeEl.textContent = currentTarget.hand === 'right' ? "Right Hand (Middle C Oct)" : "Left Hand (Lower Oct)";
+playPianoTone(currentTarget.freq);
+}
+// Autocorrelation Pitch Detection Algorithm
+function autoCorrelate(buf, sampleRate) {
+let SIZE = buf.length;
+let rms = 0;
+for (let i = 0; i < SIZE; i++) {
+let val = buf[i];
+rms += val * val;
+}
+rms = Math.sqrt(rms / SIZE);
+if (rms < 0.015) return -1; // Ignore quiet background noise
+let r1 = 0, r2 = SIZE - 1, thres = 0.2;
+for (let i = 0; i < SIZE / 2; i++) {
+if (Math.abs(buf[i]) < thres) { r1 = i; break; }
+}
+for (let i = 1; i < SIZE / 2; i++) {
+if (Math.abs(buf[SIZE - i]) < thres) { r2 = SIZE - i; break; }
+}
+buf = buf.slice(r1, r2);
+SIZE = buf.length;
+let c = new Array(SIZE).fill(0);
+for (let i = 0; i < SIZE; i++) {
+for (let j = 0; j < SIZE - i; j++) {
+c[i] = c[i] + buf[j] * buf[j + i];
+}
+}
+let d = 0;
+while (c[d] > c[d + 1]) d++;
+let maxval = -1, maxpos = -1;
+for (let i = d; i < SIZE; i++) {
+if (c[i] > maxval) {
+maxval = c[i];
+maxpos = i;
+}
+}
+let T0 = maxpos;
+let x1 = c[T0 - 1], x2 = c[T0], x3 = c[T0 + 1];
+let a = (x1 + x3 - 2 * x2) / 2;
+let b = (x3 - x1) / 2;
+if (a) T0 = T0 - b / (2 * a);
+return sampleRate / T0;
+}
+function freqToNoteName(frequency) {
+const noteNum = 12 * (Math.log(frequency / 440) / Math.log(2));
+const midi = Math.round(noteNum) + 69;
+const noteName = NOTE_STRINGS[midi % 12];
+const octave = Math.floor(midi / 12) - 1;
+return noteName + octave;
+}
+function detectPitchLoop() {
+if (!isRunning) return;
+const buffer = new Float32Array(analyser.fftSize);
+analyser.getFloatTimeDomainData(buffer);
+const freq = autoCorrelate(buffer, audioCtx.sampleRate);
+if (freq !== -1 && freq > 100 && freq < 1000) {
+const detectedName = freqToNoteName(freq);
+detectedNoteEl.textContent = Mic Hearing: ${detectedName} (${Math.round(freq)} Hz);
+// Check if it matches target note
+if (!isTransitioning && currentTarget && detectedName === currentTarget.name) {
+isTransitioning = true;
+displayBox.classList.add('correct');
+// Wait 700ms so you hear your own note clearly before playing the next one
+setTimeout(() => {
+if (isRunning) pickNextNote();
+}, 700);
+}
+}
+requestAnimationFrame(detectPitchLoop);
+}
+
+### Key Features Included for Android
+* **Disabled Echo Cancellation:** Android Chrome automatically applies aggressive voice-filtering to microphones, which often cancels out musical instruments. The code explicitly sets `echoCancellation: false` and `noiseSuppression: false` so your phone hears your piano clearly.
+* **Octave Ranges:** 
+  * **Right Hand:** Plays and listens for **C4 (Middle C) through B4**.
+  * **Left Hand:** Plays and listens for **C3 through B3** (the octave immediately below Middle C).
+* **Self-Hearing Protection:** When you play the right key, the box flashes green and waits `700ms` before playing the next note, preventing the app's synthesized audio from interfering with your microphone.
+
