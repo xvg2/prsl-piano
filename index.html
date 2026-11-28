@@ -417,7 +417,7 @@ analyser.getFloatTimeDomainData(buffer);
 const freq = autoCorrelate(buffer, audioCtx.sampleRate);
 if (freq !== -1 && freq > 100 && freq < 1000) {
 const detectedName = freqToNoteName(freq);
-detectedNoteEl.textContent = Mic Hearing: ${detectedName} (${Math.round(freq)} Hz);
+detectedNoteEl.textContent = Mic Hearing: ${detectedName} (${Math.round(freq)} Hz)`;
 // Check if it matches target note
 if (!isTransitioning && currentTarget && detectedName === currentTarget.name) {
 isTransitioning = true;
@@ -430,11 +430,4 @@ if (isRunning) pickNextNote();
 }
 requestAnimationFrame(detectPitchLoop);
 }
-
-### Key Features Included for Android
-* **Disabled Echo Cancellation:** Android Chrome automatically applies aggressive voice-filtering to microphones, which often cancels out musical instruments. The code explicitly sets `echoCancellation: false` and `noiseSuppression: false` so your phone hears your piano clearly.
-* **Octave Ranges:** 
-  * **Right Hand:** Plays and listens for **C4 (Middle C) through B4**.
-  * **Left Hand:** Plays and listens for **C3 through B3** (the octave immediately below Middle C).
-* **Self-Hearing Protection:** When you play the right key, the box flashes green and waits `700ms` before playing the next note, preventing the app's synthesized audio from interfering with your microphone.
 
