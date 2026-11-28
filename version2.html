@@ -1,0 +1,1113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Beginner Piano Sight-Reading Trainer (MIDI + Mic + Key Signatures + Chords)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-2: #273549;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --bad: #ef4444;
+      --border: #334155;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 960px;
+      display: grid;
+      gap: 16px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: var(--card);
+      padding: 16px 20px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.22rem;
+      letter-spacing: -0.01em;
+    }
+
+    .pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+    .dot.active { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+    .dot.beat { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      background: var(--card);
+      padding: 16px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    label {
+      font-size: 0.76rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      font-weight: 600;
+    }
+
+    select, input[type="range"], button {
+      font: inherit;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      padding: 8px 10px;
+    }
+
+    input[type="range"] {
+      padding: 0;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      transition: transform 0.06s ease, background 0.15s ease;
+    }
+
+    button:active { transform: scale(0.98); }
+
+    button.primary {
+      background: var(--accent);
+      color: #062033;
+      border-color: var(--accent);
+    }
+
+    .row-inline {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .stage {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      display: grid;
+      gap: 16px;
+    }
+
+    .hud {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      text-align: center;
+    }
+
+    .hud-box {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+
+    .hud-label { font-size: 0.75rem; color: var(--muted); }
+    .hud-val { font-size: 1.35rem; font-weight: 700; margin-top: 2px; }
+
+    .staff-wrap {
+      background: #f8fafc;
+      color: #0f172a;
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 235px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .staff-wrap.flash-ok { box-shadow: inset 0 0 0 5px var(--ok); }
+    .staff-wrap.flash-bad { box-shadow: inset 0 0 0 5px var(--bad); }
+
+    .feedback-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: var(--card-2);
+      padding: 12px 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+
+    .detected { font-size: 0.92rem; }
+    .detected strong { color: var(--accent); }
+
+    .helper-note {
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      max-width: 440px;
+      width: 100%;
+      padding: 22px;
+      display: grid;
+      gap: 14px;
+    }
+
+    .modal h2 { margin: 0; font-size: 1.2rem; }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>🎹 Piano Sight-Reading Trainer</h1>
+      <div class="pills">
+        <div class="status-pill" title="Metronome Beat">
+          <span id="beatDot" class="dot"></span>
+          <span id="bpmLabel">80 BPM</span>
+        </div>
+        <div class="status-pill" title="MIDI Keyboard Status">
+          <span id="midiDot" class="dot"></span>
+          <span id="midiLabel">MIDI: Checking...</span>
+        </div>
+        <div class="status-pill" title="Microphone Status">
+          <span id="micDot" class="dot"></span>
+          <span id="micLabel">Mic Off</span>
+        </div>
+      </div>
+    </header>
+
+    <section class="controls">
+      <div class="control-group">
+        <label for="handMode">Hand / Octave</label>
+        <select id="handMode">
+          <option value="right">Right Hand (C4–C5 above Middle C)</option>
+          <option value="left">Left Hand (C3–C4 below Middle C)</option>
+          <option value="both">Both Hands (C3–C5)</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label for="challengeType">Reading Challenge</label>
+        <select id="challengeType">
+          <option value="single">Single Note</option>
+          <option value="interval">Intervals (2nd, 3rd, 4th, 5th)</option>
+          <option value="chord">Triad Chords (Root Position)</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label for="modeType">Key / Accidental Mode</label>
+        <select id="modeType">
+          <option value="scale">Main Scales (with Key Signature)</option>
+          <option value="accidentals">Flats & Sharps (Chromatic)</option>
+        </select>
+      </div>
+
+      <div class="control-group" id="scaleGroup">
+        <label for="scaleSelect">Scale & Key Signature</label>
+        <select id="scaleSelect">
+          <option value="C_MAJOR">C Major (0 sharps/flats)</option>
+          <option value="G_MAJOR">G Major (1 sharp: F♯)</option>
+          <option value="D_MAJOR">D Major (2 sharps: F♯, C♯)</option>
+          <option value="A_MAJOR">A Major (3 sharps: F♯, C♯, G♯)</option>
+          <option value="F_MAJOR">F Major (1 flat: B♭)</option>
+          <option value="BB_MAJOR">B♭ Major (2 flats: B♭, E♭)</option>
+          <option value="A_MINOR">A Natural Minor (0 sharps/flats)</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label for="inputSource">Input Method</label>
+        <select id="inputSource">
+          <option value="auto">Auto (MIDI + Microphone)</option>
+          <option value="midi">MIDI Keyboard Only</option>
+          <option value="mic">Microphone Only</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label for="durationSelect">Game Timer</label>
+        <select id="durationSelect">
+          <option value="30">30 Seconds</option>
+          <option value="60">1 Minute (60s)</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label for="bpmSlider">Metronome: <span id="bpmValue">80</span> BPM</label>
+        <div class="row-inline">
+          <input id="bpmSlider" type="range" min="40" max="160" value="80" />
+          <button id="metronomeBtn" type="button">Off</button>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <label>Session</label>
+        <div class="row-inline">
+          <button id="startBtn" class="primary" type="button" style="flex:1;">Start Game</button>
+          <button id="skipBtn" type="button" title="Skip note">Skip</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="stage">
+      <div class="hud">
+        <div class="hud-box">
+          <div class="hud-label">Time Left</div>
+          <div id="timeDisplay" class="hud-val">30s</div>
+        </div>
+        <div class="hud-box">
+          <div class="hud-label">Score</div>
+          <div id="scoreDisplay" class="hud-val">0</div>
+        </div>
+        <div class="hud-box">
+          <div class="hud-label">Streak</div>
+          <div id="streakDisplay" class="hud-val">0</div>
+        </div>
+        <div class="hud-box">
+          <div class="hud-label">Accuracy</div>
+          <div id="accDisplay" class="hud-val">—</div>
+        </div>
+      </div>
+
+      <div id="staffWrap" class="staff-wrap">
+        <svg id="staffSvg" viewBox="0 0 680 220" width="100%" height="210" aria-label="Musical Staff"></svg>
+      </div>
+
+      <div class="feedback-bar">
+        <div class="detected">
+          MIDI held: <strong id="midiHeld">—</strong> &nbsp;|&nbsp;
+          Mic heard: <strong id="heardNote">—</strong>
+        </div>
+        <div class="row-inline">
+          <label style="text-transform:none; letter-spacing:0; font-size:0.85rem; color:var(--text);">
+            <input id="showHintCheckbox" type="checkbox" checked /> Show hint
+          </label>
+const NOTE_NAMES_SHARP = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+const NOTE_NAMES_FLAT  = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
+const LETTER_NAMES     = ["C", "D", "E", "F", "G", "A", "B"];
+const LETTER_TO_PC     = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+function midiToFreq(midi) {
+return 440 * Math.pow(2, (midi - 69) / 12);
+}
+function freqToMidi(freq) {
+return 69 + 12 * Math.log2(freq / 440);
+}
+function formatMidiSharp(midi) {
+const pc = ((midi % 12) + 12) % 12;
+const oct = Math.floor(midi / 12) - 1;
+return ${NOTE_NAMES_SHARP[pc]}${oct};
+}
+// Scale definitions with proper diatonic spelling & key signature staff positions
+// Diatonic step from C4 (0 = C4, 1 = D4, ..., 7 = C5; -7 = C3 ... -1 = B3)
+const SCALES = {
+C_MAJOR: {
+name: "C Major",
+pcs:,
+letters: ["C", "D", "E", "F", "G", "A", "B"],
+sigType: "none",
+trebleSteps: [],
+bassSteps: []
+},
+G_MAJOR: {
+name: "G Major",
+pcs:,
+letters: ["G", "A", "B", "C", "D", "E", "F"],
+sigType: "#",
+trebleSteps:, // F5
+bassSteps: [-4]    // F3
+},
+D_MAJOR: {
+name: "D Major",
+pcs:,
+letters: ["D", "E", "F", "G", "A", "B", "C"],
+sigType: "#",
+trebleSteps:, // F5, C5
+bassSteps: [-4, -7]   // F3, C3
+},
+A_MAJOR: {
+name: "A Major",
+pcs:,
+letters: ["A", "B", "C", "D", "E", "F", "G"],
+sigType: "#",
+trebleSteps:, // F5, C5, G5
+bassSteps: [-4, -7, -3]   // F3, C3, G3
+},
+F_MAJOR: {
+name: "F Major",
+pcs:,
+letters: ["F", "G", "A", "B", "C", "D", "E"],
+sigType: "b",
+trebleSteps:, // B4
+bassSteps: [-8]   // B2
+},
+BB_MAJOR: {
+name: "B♭ Major",
+pcs:,
+letters: ["B", "C", "D", "E", "F", "G", "A"],
+sigType: "b",
+trebleSteps:, // B4, E5
+bassSteps: [-8, -5]  // B2, E3
+},
+A_MINOR: {
+name: "A Natural Minor",
+pcs:,
+letters: ["A", "B", "C", "D", "E", "F", "G"],
+sigType: "none",
+trebleSteps: [],
+bassSteps: []
+}
+};
+// Build a note object with explicit diatonic step so key signatures place noteheads on the exact line/space
+function buildScaleNote(midi, clef, scaleDef) {
+const pc = ((midi % 12) + 12) % 12;
+const idx = scaleDef.pcs.indexOf(pc);
+const letter = scaleDef.letters[idx];
+const basePc = LETTER_TO_PC[letter];
+// Determine octave of the letter
+let oct = Math.floor(midi / 12) - 1;
+if (letter === "C" && pc === 11) oct += 1;
+if (letter === "B" && pc === 0) oct -= 1;
+const letterIdx = LETTER_NAMES.indexOf(letter);
+const stepFromC4 = (oct - 4) * 7 + letterIdx;
+let accSymbol = "";
+if ((basePc + 1) % 12 === pc) accSymbol = "#";
+else if ((basePc + 11) % 12 === pc) accSymbol = "b";
+return {
+midi,
+clef,
+stepFromC4,
+// Inline accidental is suppressed when shown in the key signature!
+inlineAccidental: "",
+label: ${letter}${accSymbol === "#" ? "♯" : accSymbol === "b" ? "♭" : ""}${oct}
+};
+}
+function buildChromaticNote(midi, clef, forcedAcc = "") {
+const pc = ((midi % 12) + 12) % 12;
+const oct = Math.floor(midi / 12) - 1;
+const isBlack = [1, 3, 6, 8, 10].includes(pc);
+if (!isBlack) {
+const letter = NOTE_NAMES_SHARP[pc];
+const stepFromC4 = (oct - 4) * 7 + LETTER_NAMES.indexOf(letter);
+return { midi, clef, stepFromC4, inlineAccidental: "", label: ${letter}${oct} };
+}
+if (forcedAcc === "b") {
+const flatName = NOTE_NAMES_FLAT[pc]; // e.g., "Eb"
+const letter = flatName[0];
+const stepFromC4 = (oct - 4) * 7 + LETTER_NAMES.indexOf(letter);
+return { midi, clef, stepFromC4, inlineAccidental: "b", label: ${letter}♭${oct} };
+} else {
+const sharpName = NOTE_NAMES_SHARP[pc]; // e.g., "D#"
+const letter = sharpName[0];
+const stepFromC4 = (oct - 4) * 7 + LETTER_NAMES.indexOf(letter);
+return { midi, clef, stepFromC4, inlineAccidental: "#", label: ${letter}♯${oct} };
+}
+}
+const RIGHT_RANGE = Array.from({ length: 13 }, (, i) => 60 + i); // C4..C5
+const LEFT_RANGE  = Array.from({ length: 13 }, (, i) => 48 + i); // C3..C4
+// Generate challenges: Single Note, Interval (2nd..5th), or Triad (root, 3rd, 5th)
+function generateChallenge(handMode, challengeType, modeType, scaleKey) {
+const clefs = handMode === "both" ? ["treble", "bass"] : [handMode === "right" ? "treble" : "bass"];
+const clef = clefs[Math.floor(Math.random() * clefs.length)];
+const range = clef === "treble" ? RIGHT_RANGE : LEFT_RANGE;
+if (modeType === "scale") {
+const scaleDef = SCALES[scaleKey];
+const scaleMidis = range.filter(m => scaleDef.pcs.includes(((m % 12) + 12) % 12));
+if (challengeType === "single") {
+const m = scaleMidis[Math.floor(Math.random() * scaleMidis.length)];
+const n = buildScaleNote(m, clef, scaleDef);
+return {
+clef,
+scaleDef,
+notes: [n],
+targetMidis: [n.midi],
+title: n.label
+};
+}
+if (challengeType === "interval") {
+const span = [1, 2, 3, 4][Math.floor(Math.random() * 4)]; // 2nd, 3rd, 4th, 5th
+const maxStart = scaleMidis.length - 1 - span;
+const idx = Math.floor(Math.random() * (maxStart + 1));
+const n1 = buildScaleNote(scaleMidis[idx], clef, scaleDef);
+const n2 = buildScaleNote(scaleMidis[idx + span], clef, scaleDef);
+const intervalNames = { 1: "2nd", 2: "3rd", 3: "4th", 4: "5th" };
+return {
+clef,
+scaleDef,
+notes: [n1, n2],
+targetMidis: [n1.midi, n2.midi],
+title: ${intervalNames[span]} (${n1.label} + ${n2.label})
+};
+}
+if (challengeType === "chord") {
+const maxStart = scaleMidis.length - 5;
+const idx = Math.floor(Math.random() * (maxStart + 1));
+const n1 = buildScaleNote(scaleMidis[idx], clef, scaleDef);
+const n2 = buildScaleNote(scaleMidis[idx + 2], clef, scaleDef);
+const n3 = buildScaleNote(scaleMidis[idx + 4], clef, scaleDef);
+return {
+clef,
+scaleDef,
+notes: [n1, n2, n3],
+targetMidis: [n1.midi, n2.midi, n3.midi],
+title: Triad (${n1.label}–${n2.label}–${n3.label})
+};
+}
+} else {
+// Chromatic (Flats & Sharps) mode
+if (challengeType === "single") {
+const m = range[Math.floor(Math.random() * range.length)];
+const acc = Math.random() < 0.5 ? "#" : "b";
+const n = buildChromaticNote(m, clef, acc);
+return {
+clef,
+scaleDef: null,
+notes: [n],
+targetMidis: [n.midi],
+title: n.label
+};
+}
+if (challengeType === "interval") {
+const intervals = [
+{ semi: 2, name: "Major 2nd" },
+{ semi: 3, name: "Minor 3rd" },
+{ semi: 4, name: "Major 3rd" },
+{ semi: 5, name: "Perfect 4th" },
+{ semi: 7, name: "Perfect 5th" }
+];
+const chosen = intervals[Math.floor(Math.random() * intervals.length)];
+const validStarts = range.filter(m => m + chosen.semi <= range[range.length - 1]);
+const root = validStarts[Math.floor(Math.random() * validStarts.length)];
+const acc = Math.random() < 0.5 ? "#" : "b";
+const n1 = buildChromaticNote(root, clef, acc);
+const n2 = buildChromaticNote(root + chosen.semi, clef, acc);
+return {
+clef,
+scaleDef: null,
+notes: [n1, n2],
+targetMidis: [n1.midi, n2.midi],
+title: ${chosen.name} (${n1.label} + ${n2.label})
+};
+}
+if (challengeType === "chord") {
+const qualities = [
+{ third: 4, fifth: 7, label: "Major" },
+{ third: 3, fifth: 7, label: "Minor" }
+];
+const q = qualities[Math.floor(Math.random() * qualities.length)];
+const validStarts = range.filter(m => m + q.fifth <= range[range.length - 1]);
+const root = validStarts[Math.floor(Math.random() * validStarts.length)];
+const acc = Math.random() < 0.5 ? "#" : "b";
+const n1 = buildChromaticNote(root, clef, acc);
+const n2 = buildChromaticNote(root + q.third, clef, acc);
+const n3 = buildChromaticNote(root + q.fifth, clef, acc);
+return {
+clef,
+scaleDef: null,
+notes: [n1, n2, n3],
+targetMidis: [n1.midi, n2.midi, n3.midi],
+title: ${n1.label.replace(/\d+$/, "")} ${q.label} Triad
+};
+}
+}
+}
+// SVG Staff Renderer (supports Key Signatures, Single Notes, Intervals, and Stacked Chords)
+const staffSvg = document.getElementById("staffSvg");
+function stepToY(stepFromC4, clef) {
+// Treble bottom line E4 (step 2) -> y = 138; each diatonic step = 7px
+// Bass top line A3 (step -2) -> y = 82; each diatonic step = 7px
+if (clef === "treble") {
+return 138 - (stepFromC4 - 2) * 7;
+}
+return 82 - (stepFromC4 - (-2)) * 7;
+}
+function renderStaff(challenge) {
+staffSvg.innerHTML = "";
+const ns = "w3.org";
+const el = (tag, attrs = {}) => {
+const node = document.createElementNS(ns, tag);
+for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+return node;
+};
+if (!challenge) {
+const txt = el("text", {
+x: 340, y: 115, "text-anchor": "middle",
+"font-size": "18", fill: "#475569", "font-weight": "600"
+});
+txt.textContent = "Press Start Game to read notes, intervals, or chords";
+staffSvg.appendChild(txt);
+return;
+}
+// 5 staff lines: top y=82, 96, 110, 124, bottom y=138
+const lineYs =;
+lineYs.forEach(y => {
+staffSvg.appendChild(el("line", {
+x1: 50, y1: y, x2: 630, y2: y,
+stroke: "#1e293b", "stroke-width": 2
+}));
+});
+// Clef symbol
+const clefText = el("text", {
+x: 68,
+y: challenge.clef === "treble" ? 129 : 106,
+"font-size": challenge.clef === "treble" ? 78 : 62,
+fill: "#0f172a",
+"font-family": "serif"
+});
+clefText.textContent = challenge.clef === "treble" ? "𝄞" : "𝄢";
+staffSvg.appendChild(clefText);
+// Key Signature Markings (when in Scale mode)
+if (challenge.scaleDef && challenge.scaleDef.sigType !== "none") {
+const steps = challenge.clef === "treble"
+? challenge.scaleDef.trebleSteps
+: challenge.scaleDef.bassSteps;
+const symbol = challenge.scaleDef.sigType === "#" ? "♯" : "♭";
+steps.forEach((step, idx) => {
+const y = stepToY(step, challenge.clef);
+const acc = el("text", {
+x: 132 + idx * 17,
+y: y + (symbol === "♯" ? 8 : 6),
+"font-size": 27,
+fill: "#0f172a",
+"font-weight": "700"
+});
+acc.textContent = symbol;
+staffSvg.appendChild(acc);
+});
+}
+// Render notes (harmonic stack at baseX = 370; 2nds offset right by 25px so heads don't overlap)
+const baseX = 370;
+const sortedNotes = [...challenge.notes].sort((a, b) => a.stepFromC4 - b.stepFromC4);
+const positions = [];
+sortedNotes.forEach((note, idx) => {
+const y = stepToY(note.stepFromC4, challenge.clef);
+let x = baseX;
+if (idx > 0) {
+const prev = sortedNotes[idx - 1];
+const prevPos = positions[idx - 1];
+// If adjacent step (a 2nd) and previous head wasn't already shifted, shift right
+if (note.stepFromC4 - prev.stepFromC4 === 1 && prevPos.x === baseX) {
+x = baseX + 25;
+}
+}
+positions.push({ note, x, y });
+});
+// Ledger lines across all notes in the challenge
+const minY = Math.min(...positions.map(p => p.y));
+const maxY = Math.max(...positions.map(p => p.y));
+for (let y = 68; y >= minY - 2; y -= 14) {
+staffSvg.appendChild(el("line", {
+x1: baseX - 24, y1: y, x2: baseX + 42, y2: y,
+stroke: "#1e293b", "stroke-width": 2
+}));
+}
+for (let y = 152; y <= maxY + 2; y += 14) {
+staffSvg.appendChild(el("line", {
+x1: baseX - 24, y1: y, x2: baseX + 42, y2: y,
+stroke: "#1e293b", "stroke-width": 2
+}));
+}
+// Draw each notehead & inline accidental (for chromatic mode)
+positions.forEach((p, idx) => {
+if (p.note.inlineAccidental) {
+const accChar = p.note.inlineAccidental === "#" ? "♯" : "♭";
+// Stagger accidental X slightly if multiple notes in a chord have accidentals
+const accOffset = 38 + (idx % 2) * 18;
+const accEl = el("text", {
+x: baseX - accOffset,
+y: p.y + 8,
+"font-size": 28,
+fill: "#0f172a",
+"font-weight": "700"
+});
+accEl.textContent = accChar;
+staffSvg.appendChild(accEl);
+}
+staffSvg.appendChild(el("ellipse", {
+cx: p.x, cy: p.y, rx: 13.5, ry: 9.5,
+transform: rotate(-18 ${p.x} ${p.y}),
+fill: "#0f172a"
+}));
+});
+// Shared Stem connecting lowest to highest notehead
+const lowest = positions[0];
+const highest = positions[positions.length - 1];
+const avgY = (lowest.y + highest.y) / 2;
+const stemUp = avgY >= 110;
+if (stemUp) {
+const stemX = baseX + 12.5;
+staffSvg.appendChild(el("line", {
+x1: stemX, y1: lowest.y,
+x2: stemX, y2: highest.y - 52,
+stroke: "#0f172a", "stroke-width": 2.4
+}));
+} else {
+const stemX = baseX - 12.5;
+staffSvg.appendChild(el("line", {
+x1: stemX, y1: highest.y,
+x2: stemX, y2: lowest.y + 52,
+stroke: "#0f172a", "stroke-width": 2.4
+}));
+}
+}
+// Web MIDI Setup
+const activeMidiNotes = new Set();
+let midiAvailable = false;
+function updateMidiHeldDisplay() {
+const el = document.getElementById("midiHeld");
+if (activeMidiNotes.size === 0) {
+el.textContent = "—";
+} else {
+const list = Array.from(activeMidiNotes).sort((a, b) => a - b).map(formatMidiSharp);
+el.textContent = list.join(", ");
+}
+}
+function handleMidiMessage(event) {
+const [status, note, velocity] = event.data;
+const cmd = status & 0xf0;
+const inputMode = document.getElementById("inputSource").value;
+if (inputMode === "mic") return;
+if (cmd === 0x90 && velocity > 0) {
+activeMidiNotes.add(note);
+updateMidiHeldDisplay();
+if (gameRunning && currentChallenge) {
+evaluateMidiInput();
+}
+} else if (cmd === 0x80 || (cmd === 0x90 && velocity === 0)) {
+activeMidiNotes.delete(note);
+updateMidiHeldDisplay();
+}
+}
+async function initMidi() {
+const midiDot = document.getElementById("midiDot");
+const midiLabel = document.getElementById("midiLabel");
+if (!navigator.requestMIDIAccess) {
+midiLabel.textContent = "MIDI: Unsupported";
+return;
+}
+try {
+const access = await navigator.requestMIDIAccess();
+const bindInputs = () => {
+let count = 0;
+access.inputs.forEach(input => {
+input.onmidimessage = handleMidiMessage;
+count++;
+});
+midiAvailable = count > 0;
+if (midiAvailable) {
+midiDot.classList.add("active");
+midiLabel.textContent = MIDI: Connected (${count});
+} else {
+midiDot.classList.remove("active");
+midiLabel.textContent = "MIDI: No Device";
+}
+};
+bindInputs();
+access.onstatechange = bindInputs;
+} catch (e) {
+midiLabel.textContent = "MIDI: Blocked";
+}
+}
+// AudioContext + Metronome + Mic Autocorrelation
+let audioCtx = null;
+let analyser = null;
+let micStream = null;
+let micActive = false;
+let metronomeOn = false;
+let metroTimerId = null;
+let bpm = 80;
+function ensureAudioContext() {
+if (!audioCtx) {
+audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+}
+if (audioCtx.state === "suspended") {
+audioCtx.resume();
+}
+}
+function playClick() {
+if (!audioCtx) return;
+const now = audioCtx.currentTime;
+const osc = audioCtx.createOscillator();
+const gain = audioCtx.createGain();
+osc.type = "triangle";
+osc.frequency.setValueAtTime(1000, now);
+gain.gain.setValueAtTime(0.18, now);
+gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+osc.connect(gain);
+gain.connect(audioCtx.destination);
+osc.start(now);
+osc.stop(now + 0.05);
+const dot = document.getElementById("beatDot");
+dot.classList.add("beat");
+setTimeout(() => dot.classList.remove("beat"), 110);
+}
+function startMetronome() {
+ensureAudioContext();
+stopMetronome();
+metronomeOn = true;
+document.getElementById("metronomeBtn").textContent = "On";
+playClick();
+metroTimerId = setInterval(playClick, (60 / bpm) * 1000);
+}
+function stopMetronome() {
+metronomeOn = false;
+document.getElementById("metronomeBtn").textContent = "Off";
+if (metroTimerId) {
+clearInterval(metroTimerId);
+metroTimerId = null;
+}
+}
+function autoCorrelate(buf, sampleRate) {
+let rms = 0;
+for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
+rms = Math.sqrt(rms / buf.length);
+if (rms < 0.015) return -1;
+let r1 = 0, r2 = buf.length - 1;
+const thres = 0.2;
+for (let i = 0; i < buf.length / 2; i++) {
+if (Math.abs(buf[i]) < thres) { r1 = i; break; }
+}
+for (let i = 1; i < buf.length / 2; i++) {
+if (Math.abs(buf[buf.length - i]) < thres) { r2 = buf.length - i; break; }
+}
+const trimmed = buf.slice(r1, r2);
+const size = trimmed.length;
+const c = new Array(size).fill(0);
+for (let i = 0; i < size; i++) {
+for (let j = 0; j < size - i; j++) {
+c[i] += trimmed[j] * trimmed[j + i];
+}
+}
+let d = 0;
+while (c[d] > c[d + 1]) d++;
+let maxVal = -1, maxPos = -1;
+for (let i = d; i < size; i++) {
+if (c[i] > maxVal) {
+maxVal = c[i];
+maxPos = i;
+}
+}
+if (maxPos <= 0) return -1;
+return sampleRate / maxPos;
+}
+async function enableMic() {
+if (micActive) return true;
+try {
+ensureAudioContext();
+micStream = await navigator.mediaDevices.getUserMedia({
+audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+});
+const source = audioCtx.createMediaStreamSource(micStream);
+analyser = audioCtx.createAnalyser();
+analyser.fftSize = 2048;
+source.connect(analyser);
+micActive = true;
+document.getElementById("micDot").classList.add("active");
+document.getElementById("micLabel").textContent = "Mic On";
+listenLoop();
+return true;
+} catch (err) {
+return false;
+}
+}
+// Game State & Multi-note Matching
+let gameRunning = false;
+let timeLeft = 30;
+let countdownId = null;
+let currentChallenge = null;
+let collectedMidis = new Set(); // Tracks notes hit so far in current chord/interval
+let collectStartTime = 0;
+let score = 0;
+let streak = 0;
+let bestStreak = 0;
+let attempts = 0;
+let lastMatchTime = 0;
+const handModeEl = document.getElementById("handMode");
+const challengeTypeEl = document.getElementById("challengeType");
+const modeTypeEl = document.getElementById("modeType");
+const scaleGroupEl = document.getElementById("scaleGroup");
+const scaleSelectEl = document.getElementById("scaleSelect");
+const inputSourceEl = document.getElementById("inputSource");
+const durationSelectEl = document.getElementById("durationSelect");
+const bpmSliderEl = document.getElementById("bpmSlider");
+const showHintEl = document.getElementById("showHintCheckbox");
+function updateHint() {
+const hintEl = document.getElementById("hintLabel");
+if (showHintEl.checked && currentChallenge) {
+const clefName = currentChallenge.clef === "treble" ? "Treble" : "Bass";
+const scaleInfo = currentChallenge.scaleDef ?  • ${currentChallenge.scaleDef.name} : "";
+hintEl.textContent = ${currentChallenge.title} (${clefName}${scaleInfo});
+} else {
+hintEl.textContent = "";
+}
+}
+function pickNextChallenge() {
+let next;
+let guard = 0;
+do {
+next = generateChallenge(
+handModeEl.value,
+challengeTypeEl.value,
+modeTypeEl.value,
+scaleSelectEl.value
+);
+guard++;
+} while (
+guard < 10 &&
+currentChallenge &&
+next.title === currentChallenge.title &&
+next.clef === currentChallenge.clef
+);
+currentChallenge = next;
+collectedMidis.clear();
+collectStartTime = 0;
+renderStaff(currentChallenge);
+updateHint();
+}
+function flashStaff(type) {
+const wrap = document.getElementById("staffWrap");
+wrap.classList.remove("flash-ok", "flash-bad");
+void wrap.offsetWidth;
+wrap.classList.add(type === "ok" ? "flash-ok" : "flash-bad");
+setTimeout(() => wrap.classList.remove("flash-ok", "flash-bad"), 260);
+}
+function updateHud() {
+document.getElementById("timeDisplay").textContent = ${timeLeft}s;
+document.getElementById("scoreDisplay").textContent = score;
+document.getElementById("streakDisplay").textContent = streak;
+const acc = attempts > 0 ? ${Math.round((score / attempts) * 100)}% : "—";
+document.getElementById("accDisplay").textContent = acc;
+}
+function registerSuccess() {
+lastMatchTime = performance.now();
+score += 1;
+streak += 1;
+attempts += 1;
+if (streak > bestStreak) bestStreak = streak;
+flashStaff("ok");
+updateHud();
+pickNextChallenge();
+}
+function registerMistake() {
+lastMatchTime = performance.now();
+streak = 0;
+attempts += 1;
+collectedMidis.clear();
+flashStaff("bad");
+updateHud();
+}
+// Evaluate MIDI keypresses (supports simultaneous chord press OR rolled notes)
+function evaluateMidiInput() {
+const now = performance.now();
+if (now - lastMatchTime < 220) return;
+const targets = currentChallenge.targetMidis;
+const targetSet = new Set(targets);
+// Check if any currently held key is NOT part of the target
+for (const held of activeMidiNotes) {
+if (!targetSet.has(held)) {
+registerMistake();
+return;
+}
+}
+// Add all currently held valid target keys
+if (collectedMidis.size === 0) collectStartTime = now;
+for (const held of activeMidiNotes) {
+if (targetSet.has(held)) collectedMidis.add(held);
+}
+if (collectedMidis.size === targetSet.size) {
+registerSuccess();
+}
+}
+// Evaluate Microphone pitch stream (single note or sequential notes for intervals/chords)
+function listenLoop() {
+if (!micActive || !analyser) return;
+const buf = new Float32Array(analyser.fftSize);
+analyser.getFloatTimeDomainData(buf);
+const freq = autoCorrelate(buf, audioCtx.sampleRate);
+const heardNoteEl = document.getElementById("heardNote");
+const inputMode = inputSourceEl.value;
+if (freq > 55 && freq < 1100) {
+const midiFloat = freqToMidi(freq);
+const roundedMidi = Math.round(midiFloat);
+const cents = Math.round((midiFloat - roundedMidi) * 100);
+heardNoteEl.textContent = ${formatMidiSharp(roundedMidi)} (${cents >= 0 ? "+" : ""}${cents}c);
+if (gameRunning && currentChallenge && inputMode !== "midi") {
+const now = performance.now();
+if (Math.abs(cents) <= 40 && now - lastMatchTime > 260) {
+const targetSet = new Set(currentChallenge.targetMidis);
+// Reset partial chord buffer if player took longer than 2.2s between notes
+if (collectedMidis.size > 0 && now - collectStartTime > 2200) {
+collectedMidis.clear();
+}
+if (targetSet.has(roundedMidi)) {
+if (collectedMidis.size === 0) collectStartTime = now;
+collectedMidis.add(roundedMidi);
+if (collectedMidis.size === targetSet.size) {
+registerSuccess();
+}
+} else if (now - lastMatchTime > 700) {
+registerMistake();
+}
+}
+}
+} else {
+heardNoteEl.textContent = "—";
+}
+requestAnimationFrame(listenLoop);
+}
+function endGame() {
+gameRunning = false;
+clearInterval(countdownId);
+countdownId = null;
+const acc = attempts > 0 ? Math.round((score / attempts) * 100) : 0;
+document.getElementById("finalCorrect").textContent = score;
+document.getElementById("finalAttempts").textContent = attempts;
+document.getElementById("finalStreak").textContent = bestStreak;
+document.getElementById("finalAcc").textContent = ${acc}%;
+document.getElementById("endModal").classList.add("open");
+}
+async function startGame() {
+const sourcePref = inputSourceEl.value;
+if (sourcePref === "mic") {
+const micOk = await enableMic();
+if (!micOk) {
+alert("Microphone access is required for Microphone Only mode.");
+return;
+}
+} else if (sourcePref === "auto") {
+const micOk = await enableMic();
+if (!micOk && !midiAvailable) {
+alert("Neither a MIDI keyboard nor Microphone access is available. Connect a MIDI device or allow microphone permissions.");
+return;
+}
+} else if (sourcePref === "midi" && !midiAvailable) {
+alert("No MIDI keyboard detected. Connect a USB/Bluetooth MIDI keyboard or switch Input Method to Auto/Microphone.");
+return;
+}
+document.getElementById("endModal").classList.remove("open");
+timeLeft = parseInt(durationSelectEl.value, 10);
+score = 0;
+streak = 0;
+bestStreak = 0;
+attempts = 0;
+gameRunning = true;
+updateHud();
+pickNextChallenge();
+clearInterval(countdownId);
+countdownId = setInterval(() => {
+timeLeft -= 1;
+updateHud();
+if (timeLeft <= 0) endGame();
+}, 1000);
+}
+// Event Listeners
+modeTypeEl.addEventListener("change", () => {
+scaleGroupEl.style.display = modeTypeEl.value === "scale" ? "flex" : "none";
+if (gameRunning) pickNextChallenge();
+});
+handModeEl.addEventListener("change", () => { if (gameRunning) pickNextChallenge(); });
+challengeTypeEl.addEventListener("change", () => { if (gameRunning) pickNextChallenge(); });
+scaleSelectEl.addEventListener("change", () => { if (gameRunning) pickNextChallenge(); });
+showHintEl.addEventListener("change", updateHint);
+bpmSliderEl.addEventListener("input", () => {
+bpm = parseInt(bpmSliderEl.value, 10);
+document.getElementById("bpmValue").textContent = bpm;
+document.getElementById("bpmLabel").textContent = ${bpm} BPM;
+if (metronomeOn) startMetronome();
+});
+document.getElementById("metronomeBtn").addEventListener("click", () => {
+if (metronomeOn) stopMetronome();
+else startMetronome();
+});
+document.getElementById("startBtn").addEventListener("click", startGame);
+document.getElementById("skipBtn").addEventListener("click", () => {
+if (!gameRunning) return;
+streak = 0;
+attempts += 1;
+updateHud();
+pickNextChallenge();
+});
+document.getElementById("closeModalBtn").addEventListener("click", () => {
+document.getElementById("endModal").classList.remove("open");
+});
+document.getElementById("playAgainBtn").addEventListener("click", startGame);
+// Boot
+initMidi();
+renderStaff(null);
